@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Seven controllers and one learned policy: third place at RoboEval 2026</title>
+<meta name="description" content="How one ACT policy and seven hand-designed controllers reached 0.987 on the CoRL 2026 RoboEval bimanual challenge, and what 8,000 held-out episodes said about it.">
+<meta name="author" content="Saleh Alsharideh">
+<meta name="color-scheme" content="light">
+<meta property="og:title" content="Seven controllers and one learned policy: third place at the CoRL 2026 RoboEval challenge">
+<meta property="og:description" content="Sixteen days on the CoRL 2026 RoboEval bimanual challenge: one ACT policy per task, reinforcement learning that stalled at 0.91, and the seven hand-designed controllers that replaced it.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sa74ll.github.io/RoboevalChallenge/">
+<meta property="og:image" content="https://sa74ll.github.io/RoboevalChallenge/assets/blog/card.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="628">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#fff; --ink:#111; --grey:#5c5c5c; --soft:#8a8a8a; --rule:#d9d9d9; --wash:#f5f4f1;
+  --ctrl:#1F5FBF; --learn:#D9730D; --pen:#D7261E;
+  --serif:"Source Serif 4",Charter,"Iowan Old Style",Georgia,serif;
+  --sans:"Helvetica Neue",Helvetica,"Nimbus Sans",Arial,sans-serif;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --hand:"Caveat","Segoe Print","Bradley Hand",cursive;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font:19px/1.62 var(--serif);text-rendering:optimizeLegibility}
+a{color:inherit;text-decoration:underline;text-decoration-color:var(--ctrl);text-decoration-thickness:1.5px;text-underline-offset:3px}
+a:hover{color:var(--ctrl)}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--ctrl);outline-offset:3px}
+.page{display:grid;grid-template-columns:minmax(20px,1fr) minmax(0,700px) minmax(20px,1fr)}
+.page>*{grid-column:2}
+.page>.wide{grid-column:1/-1;width:100%;max-width:1140px;justify-self:center;padding:0 20px}
+.page>.mid{grid-column:1/-1;width:100%;max-width:900px;justify-self:center;padding:0 20px}
+
+/* header */
+header.top{padding:72px 0 8px}
+.kicker{font:600 13px/1.4 var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--grey);margin:0 0 22px}
+.kicker b{color:var(--ink);font-weight:600}
+h1{font:700 clamp(34px,8.6vw,66px)/1.02 var(--sans);letter-spacing:-.028em;margin:0 0 26px}
+h1 em{font-style:normal;color:var(--ctrl)}
+.dek{font-size:clamp(20px,2.2vw,23px);line-height:1.48;margin:0 0 24px;color:#222}
+.byline{font:15px/1.5 var(--sans);color:var(--grey);margin:0 0 18px}
+.byline b{color:var(--ink);font-weight:700}
+.links{font:700 15px/1.2 var(--sans);display:flex;flex-wrap:wrap;gap:10px 22px;margin:0 0 8px;padding:0;list-style:none}
+.links a{text-decoration:none;border-bottom:2px solid var(--ink);padding-bottom:2px}
+.links a:hover{border-color:var(--ctrl)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin:44px auto 26px;border-top:3px solid var(--ink)}
+.stats div{padding:16px 18px 6px 0;border-right:1px solid var(--rule);margin-right:18px}
+.stats div:last-child{border-right:0;margin-right:0}
+.stats b{display:block;font:700 clamp(40px,5.2vw,64px)/1 var(--sans);letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.stats span{display:block;font:14.5px/1.4 var(--sans);color:var(--grey);margin-top:10px;max-width:22ch}
+.stats .c b{color:var(--ctrl)} .stats .l b{color:var(--learn)}
+
+/* text */
+h2{font:700 clamp(28px,3.6vw,40px)/1.08 var(--sans);letter-spacing:-.02em;margin:92px 0 22px;text-wrap:balance;scroll-margin-top:24px}
+h2 .n{display:block;font:600 13px/1 var(--mono);letter-spacing:.06em;color:var(--soft);margin-bottom:14px}
+h3{font:700 23px/1.2 var(--sans);letter-spacing:-.012em;margin:52px 0 12px;scroll-margin-top:24px}
+h3 .tag{font:600 12px/1 var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--ctrl);display:block;margin-bottom:8px}
+h3 .tag.l{color:var(--learn)}
+p{margin:0 0 20px}
+ul,ol{margin:0 0 22px;padding-left:1.15em}
+li{margin:0 0 9px}
+strong{font-weight:600}
+code{font:.84em var(--mono);background:var(--wash);padding:.1em .34em;border-radius:3px}
+.c{color:var(--ctrl)} .l{color:var(--learn)}
+.lead{font-size:1.08em}
+.pen{font:700 27px/1.05 var(--hand);color:var(--pen);transform:rotate(-2deg);display:block;margin:2px 0 18px}
+.pen.margin{margin:0 0 8px}
+@media (min-width:1220px){.pen.margin{float:right;width:200px;margin:6px -244px 0 0}}
+
+/* figures */
+figure{margin:38px auto}
+figure img,figure video{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--rule)}
+figure video{aspect-ratio:16/9}
+figure.dark video{background:#0d1117;border-color:#0d1117}
+figure.bare img,figure.bare video{border:0}
+figure img.zoom{cursor:zoom-in}
+figcaption{font:14.5px/1.5 var(--sans);color:var(--grey);margin-top:11px;max-width:820px}
+figcaption b{font:600 12.5px/1 var(--mono);letter-spacing:.04em;color:var(--ink);margin-right:8px;text-transform:uppercase}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:38px auto;align-items:start}
+.pair figure{margin:0}
+.hero{margin:6px auto 0}
+.hero video{border:0;aspect-ratio:8/3}
+
+/* tables */
+.tw{overflow-x:auto;margin:30px 0 34px}
+table{border-collapse:collapse;width:100%;font:14.5px/1.4 var(--sans);font-variant-numeric:tabular-nums}
+caption{caption-side:top;text-align:left;font:14.5px/1.5 var(--sans);color:var(--grey);padding-bottom:10px}
+caption b{font:600 12.5px/1 var(--mono);letter-spacing:.04em;color:var(--ink);margin-right:8px;text-transform:uppercase}
+th{font-weight:700;text-align:left;border-bottom:2px solid var(--ink);padding:8px 10px 8px 0;vertical-align:bottom;white-space:nowrap}
+td{border-bottom:1px solid var(--rule);padding:8px 10px 8px 0;vertical-align:top}
+td.r,th.r{text-align:right}
+td.w{white-space:nowrap}
+tr.sum td{border-top:2px solid var(--ink);border-bottom:0;font-weight:700}
+td .bar{display:inline-block;height:9px;background:var(--learn);vertical-align:middle;margin-right:7px;min-width:1px}
+td .bar.c{background:var(--ctrl)}
+.note{font:14px/1.5 var(--sans);color:var(--grey);margin:-18px 0 30px}
+
+/* score anatomy and bars */
+.anat{display:grid;grid-template-columns:40fr 30fr 20fr 10fr;gap:3px;font:700 14px/1.2 var(--sans);color:#fff;margin:26px 0 8px}
+.anat div{padding:14px 10px 12px;background:var(--ink);min-width:0}
+.anat div:nth-child(2){background:#3a3a3a}.anat div:nth-child(3){background:#666}.anat div:nth-child(4){background:#8c8c8c;padding-left:7px;padding-right:2px}
+.anat small{display:block;font:400 12.5px/1.3 var(--sans);opacity:.85;margin-top:3px}
+.eq{font:15.5px/1.75 var(--mono);background:var(--wash);border-left:3px solid var(--ink);padding:14px 18px;margin:22px 0 26px;overflow-wrap:anywhere}
+.eq i{font-family:var(--serif);font-size:1.08em}
+.loss{display:grid;grid-template-columns:auto 1fr auto;gap:10px 14px;align-items:center;font:14.5px/1.3 var(--sans);margin:26px 0 12px}
+.loss .t{font-weight:700;white-space:nowrap}
+.loss .b{display:flex;height:22px}
+.loss .b i{display:block;height:100%}
+.loss .v{font-variant-numeric:tabular-nums;color:var(--grey)}
+.key{font:13.5px/1.4 var(--sans);color:var(--grey);display:flex;flex-wrap:wrap;gap:6px 18px;margin:0 0 30px}
+.key i{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:-1px}
+
+/* details */
+details{border-top:1px solid var(--rule);border-bottom:1px solid var(--rule);margin:22px 0 30px}
+details+details{border-top:0;margin-top:-30px}
+summary{font:700 15px/1.3 var(--sans);padding:13px 0;cursor:pointer;list-style:none;display:flex;gap:10px;align-items:baseline}
+summary::-webkit-details-marker{display:none}
+summary::before{content:"+";font:700 17px/1 var(--mono);color:var(--ctrl);width:14px;display:inline-block}
+details[open]>summary::before{content:"\2212"}
+summary span{font-weight:400;color:var(--grey)}
+details .tw{margin:4px 0 18px}
+
+/* toc */
+nav.toc{display:none}
+@media (min-width:1500px){
+  nav.toc{display:block;position:fixed;left:26px;top:96px;width:190px;font:13px/1.35 var(--sans)}
+  nav.toc a{display:block;color:var(--soft);text-decoration:none;padding:5px 0 5px 12px;border-left:2px solid var(--rule)}
+  nav.toc a:hover{color:var(--ink)}
+  nav.toc a.on{color:var(--ink);font-weight:700;border-left-color:var(--ctrl)}
+}
+
+/* lightbox, footer */
+.lb{position:fixed;inset:0;background:rgba(255,255,255,.97);display:none;z-index:50;overflow:auto;padding:20px;cursor:zoom-out}
+.lb.on{display:block}
+.lb img{display:block;margin:0 auto;max-width:none;width:min(1920px,240vw)}
+.refs{font:14.5px/1.5 var(--sans);padding-left:1.6em}
+.refs li{margin-bottom:8px}
+pre{font:13px/1.5 var(--mono);background:var(--wash);padding:16px 18px;overflow-x:auto;margin:0 0 12px}
+button.copy{font:700 14px/1 var(--sans);background:var(--ink);color:#fff;border:0;padding:10px 16px;cursor:pointer}
+button.copy:hover{background:var(--ctrl)}
+footer{font:14px/1.5 var(--sans);color:var(--grey);border-top:3px solid var(--ink);margin:90px 0 0;padding:20px 0 70px}
+
+@media (max-width:760px){
+  body{font-size:17.5px}
+  header.top{padding-top:44px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stats div{border-right:0;margin-right:0;border-bottom:1px solid var(--rule);padding-bottom:16px}
+  .pair{grid-template-columns:1fr}
+  h2{margin-top:68px}
+  .anat{display:block;font-size:13px}.anat small{display:inline;margin-left:8px}
+  .anat div{margin-bottom:3px;padding:9px 10px}
+  .anat div:nth-child(2){width:75%}.anat div:nth-child(3){width:50%}.anat div:nth-child(4){width:25%;padding:9px 10px}
+  .anat div:nth-child(3) small,.anat div:nth-child(4) small{display:none}
+  th,td.w{white-space:normal}
+  caption{max-width:calc(100vw - 40px)}
+  .sx{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .sx img{width:820px;max-width:none}
+  .pen.margin{margin-bottom:10px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav class="toc" aria-label="Sections">
+  <a href="#short">The short version</a>
+  <a href="#challenge">The challenge</a>
+  <a href="#days">Sixteen days</a>
+  <a href="#learning">Phase one: learning</a>
+  <a href="#measuring">Measuring</a>
+  <a href="#failed">What did not work</a>
+  <a href="#diagnosis">Watching it fail</a>
+  <a href="#controllers">Seven controllers</a>
+  <a href="#rule">The rule</a>
+  <a href="#liftpot">The one learned policy</a>
+  <a href="#results">Official results</a>
+  <a href="#heldout">The re-run</a>
+  <a href="#lessons">What I would change</a>
+  <a href="#links">Links</a>
+</nav>
+<div class="page">
+<header class="top">
+  <p class="kicker"><b>CoRL 2026</b> &middot; RoboEval Diagnostic Bimanual Challenge &middot; Third place</p>
+  <h1><span class="c">Seven controllers</span><br>and <span class="l">one learned policy</span></h1>
+  <p class="dek">My third-place solution to the CoRL 2026 RoboEval bimanual challenge. Sixteen days, eight two-arm tasks, training that stalled at 0.91, and the controllers I wrote instead: what worked, what did not, and how I decided.</p>
+  <p class="byline"><b>Saleh Alsharideh</b> &middot; Team LocalModels (one person, independent) &middot; December 2026</p>
+  <ul class="links">
+    <li><a href="https://github.com/Sa74ll/RoboevalChallenge">Code</a></li>
+    <li><a href="https://huggingface.co/Sa74ll/LocalModels-ACT-bimanual">Weights</a></li>
+    <li><a href="https://huggingface.co/datasets/Sa74ll/LocalModels-ACT-bimanual-rollouts">RL rollouts</a></li>
+    <li><a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/report/report.pdf">Technical report</a></li>
+    <li><a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/docs/controllers.md">Controller docs</a></li>
+    <li><a href="https://robo-eval.github.io/challenge.html#results">Official results</a></li>
+  </ul>
+</header>
+
+<div class="wide">
+  <div class="stats">
+    <div><b>0.987</b><span>official score, 399 of 400 episodes, first at the deadline</span></div>
+    <div><b>0.978</b><span>organizers&rsquo; re-run on 8,000 held-out episodes: third place</span></div>
+    <div class="c"><b>7 of 8</b><span>tasks run with no neural network at test time</span></div>
+    <div class="l"><b>647</b><span>GPU-hours of training, nearly all before the first controller mattered</span></div>
+  </div>
+  <figure class="hero bare">
+    <video src="assets/blog/hero.mp4" poster="assets/blog/hero.jpg" muted loop playsinline autoplay preload="metadata" aria-label="The final entry solving all eight tasks, one episode each"></video>
+    <figcaption>The final entry on all eight tasks, one episode each, at real speed. Seven are hand-designed controllers. The pot (bottom right) is a trained policy.</figcaption>
+  </figure>
+</div>
+
+<h2 id="short"><span class="n">01</span>The short version</h2>
+<p class="lead">I entered the RoboEval bimanual challenge at CoRL 2026 alone. My last submission was first on the public leaderboard when it closed. The organizers then re-ran the top three entries on new seeds, and I finished third. I think that is the right result. This post is about how the entry was built and what I learned building it.</p>
+<ul>
+  <li><strong>I started with learning.</strong> One <a href="https://arxiv.org/abs/2304.13705">ACT</a> policy per task, then reinforcement learning in the simulator, self-imitation, mirrored data and scripted experts. In one week the official score went from 0.32 to 0.82.</li>
+  <li><strong>Then it stalled.</strong> Three more days of training moved the score by 0.0015.</li>
+  <li><strong>So I replayed the failures,</strong> exactly, one episode at a time. Most of them were not learning problems. A book 9.4 cm wide does not fit a gripper that opens 8.2 cm. A 34 kg tray cannot be lifted straight up by these arms.</li>
+  <li><strong>I replaced seven of the eight policies with controllers:</strong> depth image to 3-D points, fit the known object, one state machine per arm. Each controller had to beat the trained policy under a rule I wrote before running the test.</li>
+  <li><strong>The result:</strong> 399 of 400 official episodes, score 0.987, first by 0.00004. On 1,000 new seeds per task the same entry scored 0.978. The two entries ahead of mine held up better. Most of my gap came from two tasks, and one of them was the only policy I had left to a neural network.</li>
+</ul>
+<p>The winner, Ilia Larchenko, has written <a href="https://ilialarchenko.com/projects/roboeval2026/">a very good account of his solution</a>: one large pretrained policy for all eight tasks, improved with reinforcement learning. Mine is close to the opposite approach, so the two posts are worth reading together.</p>
+
+<h2 id="challenge"><span class="n">02</span>The challenge, and why the score is not the success rate</h2>
+<p>The <a href="https://robo-eval.github.io/challenge.html">RoboEval Diagnostic Bimanual Challenge</a> was Track 2 of the CoRL 2026 Embodied AI Benchmark and Sim-to-Real Challenge Suite, run by the RoboEval team at the University of Washington and the Allen Institute for AI. It uses the <a href="https://arxiv.org/abs/2507.00435">RoboEval</a> benchmark: two Franka Panda arms in <a href="https://mujoco.org">MuJoCo</a>, eight tasks, human demonstrations for each.</p>
+<div class="tw"><table>
+<caption><b>Table 1</b>The eight tasks. Short names in brackets are the ones I use below.</caption>
+<thead><tr><th>Task</th><th>What has to happen</th><th class="r">Demos, evaluated variant</th></tr></thead>
+<tbody>
+<tr><td class="w">LiftPot</td><td>Both hands lift a pot by its two handles.</td><td class="r">77</td></tr>
+<tr><td class="w">LiftTray</td><td>Both hands lift a 34 kg tray.</td><td class="r">154</td></tr>
+<tr><td class="w">StackTwoBlocks</td><td>Put one red block on the other and let go.</td><td class="r">141</td></tr>
+<tr><td class="w">CubeHandover</td><td>Pick up a red rod and pass it to the other hand.</td><td class="r">101</td></tr>
+<tr><td class="w">RotateValve</td><td>Turn two valve wheels, each by at least 27 degrees.</td><td class="r">115</td></tr>
+<tr><td class="w">PackBox</td><td>Close both flaps of an open box.</td><td class="r">99</td></tr>
+<tr><td class="w">PickSingleBookFromTable [PickBook]</td><td>Pick a book up from a counter.</td><td class="r">92</td></tr>
+<tr><td class="w">StackSingleBookShelf [ShelfBook]</td><td>Take the book from the counter and put it on a shelf.</td><td class="r">73</td></tr>
+</tbody></table></div>
+<p>A policy receives joint angles, finger openings and five 256&times;256 camera images (depth too, if it asks for it), and returns 14 numbers at 20 Hz: a small move and turn for each hand, and two gripper commands. It never sees the simulator state. The public leaderboard runs 50 fixed seeds per task, so 400 episodes. Two submissions a day, and only the latest one counts.</p>
+<p>Entries are ranked by the RoboEval Diagnostic Score. It is worth reading the formula slowly, because it decided most of what I did in the second half of the competition.</p>
+<div class="eq"><i>O</i> = 0.7 &middot; success + 0.3 &middot; task progress<br>task score = <i>O</i> &middot; (0.4 + 0.3 &middot; <i>S</i> + 0.2 &middot; <i>E</i> + 0.1 &middot; <i>C</i>)</div>
+<div class="anat" role="img" aria-label="Score weights: outcome 40 percent, safety 30 percent, efficiency 20 percent, coordination 10 percent">
+  <div>outcome 40%<small>success and stages completed</small></div>
+  <div>safety 30%<small>collisions, slips, jerk</small></div>
+  <div>efficiency 20%<small>time, path lengths</small></div>
+  <div>coord. 10%<small>arms move together</small></div>
+</div>
+<p class="note" style="margin-top:8px">Everything is multiplied by the outcome <i>O</i>. Safety <i>S</i>, efficiency <i>E</i> and coordination <i>C</i> are each 1 when the policy is at least as good as the median successful human demonstration, and fall below 1 as it gets worse.</p>
+<p>Two consequences. First, a failed episode loses almost everything, because the outcome multiplies the rest. Second, a success is not the end of it: only 40% of the score is the outcome itself, and the other 60% asks how the robot got there, measured against people. My final StackTwoBlocks controller succeeds on 50 of 50 official seeds and still scores 0.953, because its hands travel 1.37 m where the median human needs 0.80 m.</p>
+<p>The organizers&rsquo; own reference entries give a sense of the difficulty: 0.30 for ACT and 0.37 for a &pi;<sub>0.5</sub> model.</p>
+
+<h2 id="days"><span class="n">03</span>Sixteen days in one chart</h2>
+<figure class="wide">
+  <div class="sx"><img class="zoom" src="assets/blog/score_timeline.png" width="1920" height="960" alt="Official score of each entry from October 17 to November 2: a climb from 0.32 to 0.82 by training, a flat stretch at 0.91, then 0.958 and 0.986 within 16 hours when controllers replaced policies, and 0.987 at the end."></div>
+  <figcaption><b>Fig. 1</b>The score on the official seeds of the sixteen bundles listed below (not every one was submitted). Orange: gains from more data and more training. Blue: gains from replacing a trained policy with a controller. The ringed point is the first entry with one controller in it.</figcaption>
+</figure>
+<p>The chart has three parts, and they are the three parts of this post. A steep week in which nearly anything I trained helped. A flat stretch at 0.91 that cost three days and most of my patience. And sixteen hours on October 28 and 29 in which the score went from 0.908 to 0.986 with no training at all.</p>
+<details>
+  <summary>The sixteen bundles in the chart <span>what changed, and the score on the official seeds</span></summary>
+  <div class="tw"><table>
+  <thead><tr><th>Date</th><th>What changed</th><th class="r">Score</th></tr></thead>
+  <tbody>
+  <tr><td class="w">Oct 17</td><td>First entry: one ACT policy per task, behaviour cloning only</td><td class="r">0.319</td></tr>
+  <tr><td class="w">Oct 18</td><td>Demonstrations from all task variants, longer training, replanning every 8 steps</td><td class="r">0.477</td></tr>
+  <tr><td class="w">Oct 19</td><td>One still step with open grippers at the start of every episode (see the reset trap below)</td><td class="r">0.540</td></tr>
+  <tr><td class="w">Oct 20</td><td>First policy fine-tuned with reinforcement learning (StackTwoBlocks)</td><td class="r">0.586</td></tr>
+  <tr><td class="w">Oct 21</td><td>Self-imitation on LiftTray; RL fine-tunes on PackBox and PickBook</td><td class="r">0.630</td></tr>
+  <tr><td class="w">Oct 21</td><td>CubeHandover as the average of two models; self-imitation on PickBook; RL on ShelfBook</td><td class="r">0.755</td></tr>
+  <tr><td class="w">Oct 21</td><td>RL fine-tunes on LiftPot, LiftTray and RotateValve</td><td class="r">0.805</td></tr>
+  <tr><td class="w">Oct 22</td><td>A longer LiftPot RL run</td><td class="r">0.776</td></tr>
+  <tr><td class="w">Oct 22</td><td>PackBox RL with more exploration noise</td><td class="r">0.812</td></tr>
+  <tr><td class="w">Oct 22</td><td>RotateValve RL with more exploration noise</td><td class="r">0.809</td></tr>
+  <tr><td class="w">Oct 23</td><td>PackBox RL, second version of the algorithm. The last entry with eight learned policies</td><td class="r">0.818</td></tr>
+  <tr><td class="w">Oct 25</td><td>StackTwoBlocks controller; mirrored data for ShelfBook; RL after a supervised fine-tune on four tasks</td><td class="r">0.906</td></tr>
+  <tr><td class="w">Oct 28</td><td>New fine-tunes on RotateValve and PackBox</td><td class="r">0.908</td></tr>
+  <tr><td class="w">Oct 28</td><td>Controllers on RotateValve, PackBox and CubeHandover</td><td class="r">0.958</td></tr>
+  <tr><td class="w">Oct 29</td><td>Controllers on LiftTray, PickBook and ShelfBook</td><td class="r">0.986</td></tr>
+  <tr><td class="w">Nov 2</td><td>Timing of two controllers tuned on training seeds</td><td class="r">0.987</td></tr>
+  </tbody></table></div>
+</details>
+<p>The leaderboard pushed me the whole way. On October 22 the top of the board read 0.909 and 0.853, and I was at 0.805. On October 28, with my entry stuck at 0.91, another team posted 0.963. On the last morning, 54 minutes before the deadline, another entry moved to 0.987, just above my 0.986. My final archive went in 11 minutes before the deadline.</p>
+<h2 id="learning"><span class="n">04</span>Phase one: learning</h2>
+<h3>The policy: a small transformer that plans 16 steps at a time</h3>
+<p>I used <a href="https://arxiv.org/abs/2304.13705">ACT</a> (Action Chunking with Transformers) as implemented in <a href="https://github.com/huggingface/lerobot">LeRobot</a> 0.4.4, one model per task. Bigger pretrained models were out of reach: fine-tuning &pi;<sub>0.5</sub> needed more than 70 GB of GPU memory, more than any card I had. So the whole learning phase ran on a model with 34 million parameters.</p>
+<figure class="wide">
+  <div class="sx"><img class="zoom" src="assets/blog/act_architecture.png" width="1920" height="900" alt="Diagram of the ACT policy: five 256 by 256 camera images pass through a shared ResNet-18 to 8 by 8 feature maps, become 322 tokens with the joint state and a latent, go through a 4-layer transformer encoder and a 1-layer decoder with 16 queries, and come out as 16 actions of 14 numbers. A bar shows where the 34.2 million parameters are."></div>
+  <figcaption><b>Fig. 2</b>The LiftPot policy as shipped, drawn from its real internals on one observation: the head camera&rsquo;s feature maps after each ResNet stage, the decoder&rsquo;s attention over the image tokens (orange), and the 16 &times; 14 action chunk it produced (red and blue are opposite signs). Click to enlarge.</figcaption>
+</figure>
+<p>How it works, left to right:</p>
+<ul>
+  <li><strong>Backbone.</strong> Each of the five camera images goes through the same ResNet-18, pretrained on ImageNet. A 256&times;256 image comes out as an 8&times;8 grid of 512 numbers per cell.</li>
+  <li><strong>Tokens.</strong> A 1&times;1 convolution and a 2-D position code turn each grid into 64 tokens. Five cameras give 320 tokens. Two more are added: the joint state (36 numbers) and a latent <i>z</i>.</li>
+  <li><strong>Encoder and decoder.</strong> Four encoder layers (8 heads, width 512) let every token look at every other. One decoder layer asks 16 learned queries of the result, one per future step, and a linear layer turns each answer into 14 action numbers.</li>
+  <li><strong>The latent.</strong> During training an extra encoder reads the demonstration&rsquo;s next 16 actions and compresses them into <i>z</i> (32 numbers), so the model can represent different ways of doing the same thing. The loss is the L1 error plus 10 times a KL term. At test time <i>z</i> is zero and the extra encoder is dropped.</li>
+</ul>
+<p>The policy predicts 0.8 seconds of motion, runs the first 0.4, and then looks again.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/act_live.mp4" poster="assets/blog/act_live.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 3</b>The same policy during one LiftPot episode. Orange shows where the decoder attends in each camera, averaged over its 16 queries and 8 heads. The lines are the planned hand paths: 8 steps run, 8 are dropped.</figcaption>
+</figure>
+<div class="tw"><table>
+<caption><b>Table 2</b>The recipe behind the shipped LiftPot model, stage one (behaviour cloning).</caption>
+<thead><tr><th>Setting</th><th>Value</th></tr></thead>
+<tbody>
+<tr><td>Data</td><td>All 421 released LiftPot demonstrations, all four task variants</td></tr>
+<tr><td>Inputs</td><td>5 RGB cameras at 256&times;256, 36 joint-state numbers</td></tr>
+<tr><td>Output</td><td>16 future actions &times; 14 numbers; the first 8 are executed</td></tr>
+<tr><td>Model</td><td>ResNet-18 + 4 encoder layers + 1 decoder layer, width 512, 8 heads, feed-forward 3,200, dropout 0.1</td></tr>
+<tr><td>Latent</td><td>32 numbers, KL weight 10, zero at test time</td></tr>
+<tr><td>Optimizer</td><td>AdamW, learning rate 1e-5 (backbone too), weight decay 1e-4</td></tr>
+<tr><td>Schedule</td><td>30,000 steps, batch 32</td></tr>
+<tr><td>Parameters at test time</td><td>34.2 M: backbone 11.2 M, encoder 17.3 M, decoder 5.4 M</td></tr>
+</tbody></table></div>
+
+<h3>Three things that mattered before any reinforcement learning</h3>
+<p><strong>All the demonstrations, and patience.</strong> The challenge evaluates one variant of each task, but demonstrations from every variant may be used: 210 to 492 episodes per task instead of 73 to 154. Trained on all of them, the suite score was 0.145 after 20,000 steps, 0.296 after 40,000 and 0.360 after 80,000.</p>
+<p><strong>Replanning every 8 steps.</strong> Running only the first half of each chunk lifted the same models from 0.360 to 0.428. Averaging overlapping chunks (temporal ensembling) gave 0.423, and other intervals were worse: on StackTwoBlocks, replanning every 4, 12 or 16 steps gave 19 to 27 successes of 50 where 8 gave 32 to 34.</p>
+<p><strong>The reset trap.</strong> This one cost me a day. In the first frame of every demonstration the finger readings are small positive numbers. A freshly reset environment reports exactly zero. That put the first live observation up to 5.7 standard deviations outside the training data on 8 of the joint-state numbers, and some models answered by closing the gripper at step 0, on 12 of 12 seeds I looked at. The fix is one line: hold still with open grippers for one step, so the first real observation looks like the data. LiftPot went from 10 successes of 50 to 38, StackTwoBlocks from 5 to 23, ShelfBook from 11 to 20.</p>
+
+<h3>Reinforcement learning in the simulator: GRPO</h3>
+<p>Behaviour cloning copies people. To do better than the copy, the policy has to try things and be told the score. I used GRPO, a method from language-model training (<a href="https://arxiv.org/abs/2402.03300">DeepSeekMath</a>), on top of <a href="https://arxiv.org/abs/1707.06347">PPO</a>&rsquo;s clipped update. It needs no learned critic, which is what makes it cheap to try. Similar ideas for robot policies are in <a href="https://arxiv.org/abs/2409.00588">DPPO</a>, <a href="https://arxiv.org/abs/2509.09674">SimpleVLA-RL</a> and <a href="https://arxiv.org/abs/2505.17016">RIPT-VLA</a>.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/grpo.mp4" poster="assets/blog/grpo.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 4</b>One GRPO group. The same start state, eight tries with noise on the actions. Each try is scored, and compared only with the other seven.</figcaption>
+</figure>
+<div class="eq">action: &nbsp;<i>a</i> = <i>&mu;</i>(observation) + noise, &nbsp;noise ~ N(0, 0.2&sup2;)<br>reward: &nbsp;<i>R</i> = task score of the episode + 0.5 if it succeeded<br>advantage: &nbsp;<i>A</i> = (<i>R</i> &minus; mean of its group) / std of its group<br>update: &nbsp;PPO clip 0.2 on the executed steps + 0.02 &middot; KL to the start policy</div>
+<p>Each round draws 8 new start states and runs 8 noisy tries from each, 64 episodes. The noise is added in normalized action units. Rollouts run on CPU workers, the update on the GPU with the ResNet frozen, learning rate 2e-6, two passes over the round. The reward is the challenge&rsquo;s own task score, so the policy is paid for safety, efficiency and coordination too, not only for success.</p>
+<p>The first run, on StackTwoBlocks, took the policy from 24 and 23 successes of 50 to 34 and 34. Over the next two days I ran it on seven of the eight tasks. Together with the data tricks below, that took the score from 0.54 to 0.81.</p>
+<p>Later I added three options from recent language-model work: no division by the group&rsquo;s standard deviation (<a href="https://arxiv.org/abs/2503.20783">Dr. GRPO</a>), training only on groups that contain both successes and failures and a higher upper clip of 0.28 (<a href="https://arxiv.org/abs/2503.14476">DAPO</a>), and a penalty for episodes that run into the last quarter of the time budget. None of them changed the picture by itself. What did was <em>when</em> GRPO ran:</p>
+<ul>
+  <li>GRPO started right after a supervised fine-tune gained about 2 to 3 successes of 50 (PickBook +2.1, ShelfBook +2.0, LiftPot +3.1).</li>
+  <li>GRPO restarted from a model that GRPO had already trained stayed flat, between &minus;1.5 and +0.6.</li>
+</ul>
+<p>Because the simulator is deterministic, I stored every rollout as a seed plus the actions sent: 389,856 episodes in under 4 GB. That archive turned out to be the most useful thing the RL runs produced, for a reason that comes two sections down.</p>
+
+<h3>More data without more people</h3>
+<p><strong>Self-imitation.</strong> Run the current policy on fresh seeds, keep only the successes, add them to the demonstrations, train again (<a href="https://arxiv.org/abs/1806.05635">Oh et al.</a>). For PickBook that kept 1,024 of 1,500 episodes and was worth +2.6 successes of 50. On most other tasks it did nothing or hurt.</p>
+<p><strong>Mirroring.</strong> On ShelfBook the policy succeeded 95% of the time when the right arm did the work and about 45% when the left arm did. So I mirrored right-arm successes into left-arm episodes. Replayed in the simulator, 16 of 20 mirrored episodes still succeeded. Training on them raised ShelfBook from 35.4 to 44.3 on validation and from 30.3 to 42.0 on hold-out.</p>
+<p><strong>Scripted experts.</strong> For LiftPot I wrote an expert that reads the pot&rsquo;s pose from the simulator and reuses grasps from the policy&rsquo;s own successes, in the spirit of <a href="https://arxiv.org/abs/2310.17596">MimicGen</a>. It solved 355 of 420 training seeds. This uses simulator state, but only to make training data: the trained policy still sees cameras and joints. I asked the organizers about this and every similar use, and they confirmed it is within the rules.</p>
+<div class="tw"><table>
+<caption><b>Table 3</b>Successes of 50 per task as the entries improved. Means of two validation runs, except the last two columns, which are single official runs.</caption>
+<thead><tr><th>Task</th><th class="r">Oct 17</th><th class="r">Oct 18</th><th class="r">Oct 19</th><th class="r">Oct 21</th><th class="r">Oct 24</th><th class="r">Oct 25, official</th><th class="r">Oct 29, official</th></tr></thead>
+<tbody>
+<tr><td>CubeHandover</td><td class="r">28.5</td><td class="r">39.5</td><td class="r">41.5</td><td class="r">48</td><td class="r">48</td><td class="r">45</td><td class="r c"><b>50</b></td></tr>
+<tr><td>LiftPot</td><td class="r">13.0</td><td class="r">37.0</td><td class="r">41</td><td class="r">38.5</td><td class="r">44</td><td class="r">50</td><td class="r l"><b>50</b></td></tr>
+<tr><td>LiftTray</td><td class="r">17.5</td><td class="r">35.5</td><td class="r">30.5</td><td class="r">48</td><td class="r">48.5</td><td class="r">48</td><td class="r c"><b>50</b></td></tr>
+<tr><td>PackBox</td><td class="r">20.5</td><td class="r">19.5</td><td class="r">24</td><td class="r">34</td><td class="r">44</td><td class="r">45</td><td class="r c"><b>49</b></td></tr>
+<tr><td>PickBook</td><td class="r">10.5</td><td class="r">23.5</td><td class="r">26.5</td><td class="r">46.5</td><td class="r">42.5</td><td class="r">46</td><td class="r c"><b>50</b></td></tr>
+<tr><td>RotateValve</td><td class="r">13.5</td><td class="r">28.0</td><td class="r">30.5</td><td class="r">44.5</td><td class="r">44</td><td class="r">41</td><td class="r c"><b>50</b></td></tr>
+<tr><td>ShelfBook</td><td class="r">3.5</td><td class="r">7.5</td><td class="r">26.5</td><td class="r">35</td><td class="r">45.5</td><td class="r">48</td><td class="r c"><b>50</b></td></tr>
+<tr><td>StackTwoBlocks</td><td class="r">14.5</td><td class="r">15.0</td><td class="r">23.5</td><td class="r">30.5</td><td class="r c">49</td><td class="r c">50</td><td class="r c"><b>50</b></td></tr>
+</tbody></table></div>
+<p class="note">Blue: a controller. Orange: the one task still learned at the end.</p>
+
+<h2 id="measuring"><span class="n">05</span>Fifty episodes are noisier than they look</h2>
+<p>In the first days I ran the same weights on the same 400 seeds twice. 99 episodes came out differently. With the better policies of the second week it was still about 8% of episodes, a standard deviation of 1.6 successes per task and run. The simulator itself repeats exactly, so the difference has to come from the policy side, most likely tiny numerical differences in the network&rsquo;s output that are enough to send a borderline episode the other way. I did not chase the cause. I measured its size and planned around it.</p>
+<p><span class="pen margin">a 50-episode run can move the suite by &plusmn;0.02</span>The size is large. One 50-episode run moves a task by 0.05 to 0.12 and the whole suite by about 0.02. Early on I picked each task&rsquo;s best model from single runs and expected 0.34. The confirmation run gave 0.314. That is the <a href="https://doi.org/10.1287/mnsc.1050.0451">optimizer&rsquo;s curse</a>: choose the best of several noisy estimates, and the one you chose was probably lucky. The reinforcement-learning literature has warned about exactly this for years (<a href="https://arxiv.org/abs/1709.06560">Henderson et al.</a>, <a href="https://arxiv.org/abs/2108.13264">Agarwal et al.</a>).</p>
+<p>So I split the seeds by purpose and never mixed them.</p>
+<div class="tw"><table>
+<caption><b>Table 4</b>Seed sets and what each was allowed to decide.</caption>
+<thead><tr><th>Seeds</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td class="w">1000 to 1049</td><td>Official. One run per entry, already chosen before the run. Never repeated for a better draw, never used to choose.</td></tr>
+<tr><td class="w">2000 to 2049</td><td>Validation: every choice of model and setting.</td></tr>
+<tr><td class="w">3000 to 3031</td><td>Development seeds inside RL runs, to screen snapshots.</td></tr>
+<tr><td class="w">4000 to 4049</td><td>Hold-out: seeds that no choice had touched, to check that a gain was real.</td></tr>
+<tr><td class="w">10000 and above</td><td>Training: RL rollouts, generated data, all controller development.</td></tr>
+<tr><td class="w">400 fresh placements per task</td><td>Used once each, for the controller rule in section 09.</td></tr>
+</tbody></table></div>
+<p>The rules for switching a task to a new model got stricter as the gains got smaller. At first: at least 5 more successes of 50, in each of two runs. In the last week: a gain of at least 0.02 in task score on validation <em>and</em> on hold-out, over all runs I had. I also made every decision on one machine, after a LiftPot model that led 41 and 41 against 33 and 35 on one computer showed no lead at all on another.</p>
+<p>The hold-out set earned its place. One RotateValve fine-tune gained 2.4 successes on validation, where I had chosen it, and 0.1 on hold-out. Without the second set it would have gone into the entry as progress.</p>
+
+<h2 id="failed"><span class="n">06</span>What did not work</h2>
+<p>Most of what I tried. Here is the list, with the number that ended each attempt. Counts are successes of 50, candidate against the model it was meant to replace, usually as two or more runs.</p>
+<div class="tw"><table>
+<caption><b>Table 5</b>Attempts that were measured and dropped.</caption>
+<thead><tr><th>Attempt</th><th>Measured</th><th>Against</th></tr></thead>
+<tbody>
+<tr><td colspan="3" style="font-weight:700;border-bottom:0;padding-top:16px">Other models</td></tr>
+<tr><td>SmolVLA, 20,000 steps (StackTwoBlocks)</td><td>9 at best</td><td>24, 23</td></tr>
+<tr><td>One ACT pretrained on all 3,060 demonstrations, then fine-tuned per task</td><td colspan="2">ShelfBook 5, StackTwoBlocks 6; stopped</td></tr>
+<tr><td>Flow-matching action head on ACT (StackTwoBlocks)</td><td>7.0, 12.5, 16.7 at 5k, 10k, 20k steps</td><td>32.9</td></tr>
+<tr><td>A token telling the StackTwoBlocks policy which arm to use</td><td colspan="2">the model ignored the token</td></tr>
+<tr><td colspan="3" style="font-weight:700;border-bottom:0;padding-top:16px">Test-time tricks</td></tr>
+<tr><td>Temporal ensembling of chunks (suite score)</td><td>0.423</td><td>0.430</td></tr>
+<tr><td>Arms 1.25&times; faster (RotateValve; PackBox)</td><td>32, 32; 26, 28</td><td>40, 40; 34, 33</td></tr>
+<tr><td>Random latent <i>z</i> when the arms stall (StackTwoBlocks)</td><td>34, 33</td><td>35, 31</td></tr>
+<tr><td>Averaging two models&rsquo; actions (PickBook)</td><td>38, 38</td><td>41, 41</td></tr>
+<tr><td colspan="3" style="font-weight:700;border-bottom:0;padding-top:16px">Reinforcement-learning variants</td></tr>
+<tr><td>More GRPO on top of GRPO (PackBox)</td><td>31.3</td><td>34.4</td></tr>
+<tr><td>Exploration noise 0.3 instead of 0.2 (ShelfBook)</td><td>33.3</td><td>35.4</td></tr>
+<tr><td>Dr. GRPO and DAPO options (StackTwoBlocks)</td><td>33.7, 33.3, 28.7</td><td>32.9</td></tr>
+<tr><td>One importance ratio per episode (RotateValve)</td><td>44.7, 45.7, 44.0</td><td>48.0</td></tr>
+<tr><td>Choosing RL snapshots on 32 development seeds</td><td>the best snapshot there: 23, 26</td><td>a later one: 34, 34</td></tr>
+<tr><td colspan="3" style="font-weight:700;border-bottom:0;padding-top:16px">Data</td></tr>
+<tr><td>Self-imitation (CubeHandover; RotateValve)</td><td>37, 39; 37, 36</td><td>48, 48; 40, 43</td></tr>
+<tr><td>Mirroring (LiftPot; PickBook)</td><td>40.3; 36.8</td><td>45.0; 43</td></tr>
+<tr><td>Fine-tune on expert data with no RL after it (LiftPot)</td><td>42.5</td><td>45.0</td></tr>
+<tr><td>Re-targeted demonstrations for PickBook</td><td colspan="2">the expert itself solved 10 to 16 of 40</td></tr>
+</tbody></table></div>
+<p>Averaging two models did help one task, CubeHandover (191 of 200), and I kept it there until the controllers came. The rest of the table is the reason the next section exists. By October 24 no learning method I had tried on StackTwoBlocks had got past 36 of 50.</p>
+<h2 id="diagnosis"><span class="n">07</span>So I stopped training and watched it fail</h2>
+<p>The first thing to stall was a single task. By October 23, StackTwoBlocks had absorbed every method I had and had not got past 36 successes of 50. That was the day I first sat down with the failures instead of the training curves.</p>
+<p>I had the means to. The simulator is deterministic once the linear-algebra library is pinned, so an episode is fully described by its seed and the 14 numbers sent at each step. I replayed 1,550 logged episodes this way and all 1,550 came out the same. A failure can then be stopped at any step, filmed from any angle, and measured: where the object was, what touched what, how far a finger was open.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/replay.mp4" poster="assets/blog/replay.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 5</b>An episode is a seed and a table of numbers. Replaying it gives the same episode, every time.</figcaption>
+</figure>
+<p>I replayed 600 StackTwoBlocks episodes of the trained policy: 390 successes, 210 timeouts.</p>
+<ul>
+  <li>Whenever the policy released its block on top of the other one, the episode succeeded: 279 of 279. Stacking was never the problem.</li>
+  <li>Often it stacked the blocks correctly and then held on until time ran out.</li>
+  <li>Of 68 early timeouts, 67 ended with both arms motionless next to a block.</li>
+  <li>The 141 demonstrations do the task three different ways: 93 with the right arm only, 26 with the left only, 22 with both. A policy trained on the mix can end up between them (<a href="https://arxiv.org/abs/2206.11251">Shafiullah et al.</a>, <a href="https://arxiv.org/abs/2303.04137">Chi et al.</a>). ACT&rsquo;s latent is meant to separate such modes, but when I changed it, the actions moved by about 0.001 in normalized units. The model had learned to ignore it.</li>
+</ul>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/fail_stack.mp4" poster="assets/blog/fail_stack.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 6</b>StackTwoBlocks. The gripper opening over time: stacked at 9.6 s, never released.</figcaption>
+  </figure>
+  <figure>
+    <video data-auto src="assets/blog/fail_valve.mp4" poster="assets/blog/fail_valve.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 7</b>RotateValve. One wheel turns, the other stalls with the hand resting on the valve&rsquo;s body.</figcaption>
+  </figure>
+</div>
+<p>So on October 24 I wrote a controller for that one task. It is the first of the seven below. With it, and a round of fine-tunes on the other tasks, the entry reached 0.906 on October 25.</p>
+<p>Then the whole entry stalled. Three more days of training, more than a hundred GPU-hours, moved the score from 0.906 to 0.908. I froze training on October 27, at 639 GPU-hours. On October 28 I did for the other tasks what I had done for StackTwoBlocks: ran each trained policy on 400 fresh placements that had been used for nothing else, and replayed what failed.</p>
+<div class="tw"><table>
+<caption><b>Table 6</b>What replaying the trained policies&rsquo; failures showed.</caption>
+<thead><tr><th>Task</th><th>What the failures had in common</th></tr></thead>
+<tbody>
+<tr><td class="w">RotateValve</td><td>Every failure is a timeout. In 27 of 90, the wheel that turned less stopped between half and all of the required angle: finger pads placed a little too low catch on the collision hull of the valve&rsquo;s base. Five different trained variants each solved 350 to 360 of 400 placements, and failed on different ones.</td></tr>
+<tr><td class="w">PickBook</td><td>53 failures of 400. In 33 the book was never held, in 25 it ended on the floor. The book is 9.4 cm wide and the gripper opens 8.2 cm.</td></tr>
+<tr><td class="w">LiftTray</td><td>18 timeouts of 400, 8 of them with the tray off the table but never high enough. The tray weighs 34 kg, and success needs a 7.8 cm lift because the start height is recorded while the tray still hangs in the air after reset.</td></tr>
+<tr><td class="w">PackBox</td><td>The policy held both flaps in 12% of placements. 88% of its successes closed the box without holding them, which skips two of the task&rsquo;s five stages (task progress 0.73).</td></tr>
+<tr><td class="w">CubeHandover</td><td>18 timeouts of 400, 16 of them after the rod had been grasped. Collisions in 55 episodes.</td></tr>
+<tr><td class="w">ShelfBook</td><td>39 failures of 400. In 20 the book was never held; in 6 it was on the shelf but the hand never let go.</td></tr>
+</tbody></table></div>
+<figure class="wide">
+  <video data-auto src="assets/blog/fail_book.mp4" poster="assets/blog/fail_book.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 8</b>PickBook. The book has to be gripped where it overhangs the counter. Here the policy pushes it off.</figcaption>
+</figure>
+<p><span class="pen margin">no amount of data fixes a book that is wider than the hand</span>Reading that table, I stopped thinking of these as training problems. A gripper that is 1.2 cm too narrow needs a plan: get a finger under the book where it hangs over the edge. A hull that catches a finger needs the finger a few millimetres higher. A tray at the arms&rsquo; torque limit needs a different lifting path. The policies could discover such things from reward, slowly and unreliably. Or I could write them down.</p>
+<p>The rules allow it. They permit &ldquo;classical or hybrid controllers&rdquo; and forbid two things: reading privileged simulator state, and hard-coding trajectories keyed to the initial state. A controller that plans from camera images is neither.</p>
+
+<h2 id="controllers"><span class="n">08</span>Seven controllers, one loop</h2>
+<p>The controllers are ordinary Python, about 4,500 lines for all seven, and read only what a policy is given: the head and front cameras&rsquo; colour and depth images, the joint angles and the two finger openings. Camera poses, the field of view and the objects&rsquo; shapes were read once from the released scene files and sit in the code as constants. Nothing is stored per seed.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/loop.mp4" poster="assets/blog/loop.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 9</b>The loop all seven run, 20 times a second. Three feedback paths close through the observations: hand poses every step, finger openings every step, and the cameras again when the task needs it.</figcaption>
+</figure>
+
+<h3>Seeing: depth pixels to object pose</h3>
+<p>A depth image is a 256&times;256 grid of distances. With the camera&rsquo;s focal length and pose, every pixel becomes a point in the robot&rsquo;s frame:</p>
+<div class="eq"><i>f</i> = 128 / tan(45&deg; / 2) = 309.0 px<br><i>x</i><sub>cam</sub> = ( (<i>u</i> + 0.5 &minus; 128) &middot; <i>d</i> / <i>f</i>, &nbsp;&minus;(<i>v</i> + 0.5 &minus; 128) &middot; <i>d</i> / <i>f</i>, &nbsp;&minus;<i>d</i> )<br><i>p</i> = <i>R</i> &middot; <i>x</i><sub>cam</sub> + <i>c</i></div>
+<p>One trap here: the released configuration lists fields of view of 60 and 80 degrees, but the images are rendered at 45. With the wrong number every object lands in the wrong place by centimetres.</p>
+<p>The points are then matched to a shape I already know, because the object meshes are part of the release. How depends on the object: two red blocks are split with 2-means and each top face gets the smallest rectangle around it; a valve is matched as a cloud of 21,911 surface points; a tray as a voxel grid of its mesh; a book as the outline of its top face.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/perception.mp4" poster="assets/blog/perception.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 10</b>StackTwoBlocks perception, from the actual observation of one episode. Median error against ground truth over 24,335 measurements: 1.0 mm in position, 0.6 degrees in angle. Ground truth was used to measure this error during development, never at test time.</figcaption>
+</figure>
+<div class="tw"><table>
+<caption><b>Table 7</b>How each controller finds its object, and how well. Errors are against simulator ground truth on training seeds, as listed in the controller docs.</caption>
+<thead><tr><th>Task</th><th>Model fitted to the depth points</th><th>Unknowns</th><th>Error</th></tr></thead>
+<tbody>
+<tr><td class="w">StackTwoBlocks</td><td>Top face of each red block, smallest bounding rectangle</td><td>x, y, yaw per block</td><td>1.1 mm, 0.6&deg;</td></tr>
+<tr><td class="w">RotateValve</td><td>21,911 surface points of the valve mesh</td><td>x, y, yaw per valve</td><td>1.0 mm median at the wheel</td></tr>
+<tr><td class="w">PackBox</td><td>Smallest rectangle around the box walls, seen from above</td><td>x, y, yaw, once</td><td>0.5 mm, 0.01&deg; median</td></tr>
+<tr><td class="w">CubeHandover</td><td>Top face of the rod, its principal axis</td><td>x, y, yaw</td><td>0.3 mm, 0.27&deg;</td></tr>
+<tr><td class="w">LiftTray</td><td>The tray mesh as 3 mm voxels</td><td>x, y, yaw, height</td><td>2.7 mm median at the handles</td></tr>
+<tr><td class="w">PickBook, ShelfBook</td><td>Outline of the book&rsquo;s top face, including its ribbon bookmark</td><td>x, y, yaw</td><td>fit moves 4.7 mm without the side-face term</td></tr>
+</tbody></table></div>
+
+<h3>Acting: one state machine per arm</h3>
+<p>Each arm runs its own small state machine: approach, descend, grasp, lift, and so on. Every transition is a measurement, not a timer. &ldquo;Holding&rdquo; means the finger opening settled between 0.15 and 0.8: not fully open, not closed on nothing. A missed grasp sends the arm back to look again. Inside a phase, the hand moves toward its target by a capped proportional step, or along a minimum-jerk path where smoothness matters for the score.</p>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/arch_fsm.mp4" poster="assets/blog/arch_fsm.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 11</b>The two state machines of StackTwoBlocks, following a real episode.</figcaption>
+  </figure>
+  <figure>
+    <video data-auto src="assets/blog/dd_motion.mp4" poster="assets/blog/dd_motion.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 12</b>The motion law: 0.6 times the remaining distance, capped at 1.6 cm per step.</figcaption>
+  </figure>
+</div>
+<figure class="wide">
+  <video data-auto src="assets/blog/arch_ctrl.mp4" poster="assets/blog/arch_ctrl.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 13</b>The whole controller on one screen, stepping through a real episode: observation in, object pose, hand poses, one phase per arm, 14 numbers out.</figcaption>
+</figure>
+<p>Now the seven, roughly in the order I adopted them. Each has a full explainer video that walks through its perception on the observation it actually planned from, then the episode at half speed.</p>
+
+<h3 id="c-s2b"><span class="tag">Controller 1 &middot; October 24</span>StackTwoBlocks: hold one block so the other arm can stack on it</h3>
+<p>The stacking arm picks up one block and places it on the other. Meanwhile the second arm grips the bottom block where it stands and holds it until the first arm has its block in hand. That helper grasp looks unnecessary, and the median human demonstration skips it. But &ldquo;both blocks held&rdquo; is one of the task&rsquo;s scored stages, and two arms moving together is what the coordination metric rewards. A one-arm version of the controller scored 0.862; with the helper it scored 0.943. If no arm can reach both blocks, the arms relay: one sets its block down in the middle and the other stacks onto it.</p>
+<p>It solved 497 of 500 fresh placements. No learned model had got past 36 of 50. The price is efficiency: the hands travel 1.37 m where the median human needs 0.80 m, so 50 of 50 successes score 0.953.</p>
+<figure class="wide dark">
+  <video src="assets/videos/StackTwoBlocks.mp4" poster="assets/blog/x_StackTwoBlocks.jpg" controls playsinline preload="none"></video>
+  <figcaption><b>Explainer</b>StackTwoBlocks, 43 s. Blue is the left arm, orange the right, green the controller&rsquo;s estimate of the object.</figcaption>
+</figure>
+<details><summary>Phase table <span>StackTwoBlocks</span></summary>
+<div class="tw"><table>
+<thead><tr><th>Arm</th><th>Phase</th><th>What it does</th><th>Ends when</th></tr></thead>
+<tbody>
+<tr><td>stacking</td><td>approach</td><td>moves above its block, turning the hand to the block&rsquo;s yaw</td><td>within 1.2 cm and 6&deg;</td></tr>
+<tr><td>stacking</td><td>descend</td><td>lowers straight down</td><td>height within 6 mm, x-y within 1 cm</td></tr>
+<tr><td>stacking</td><td>grasp</td><td>closes for 10 steps</td><td>holding: lift. Otherwise reopen and approach again</td></tr>
+<tr><td>stacking</td><td>lift, wait</td><td>lifts, then holds its block 14 cm from the other</td><td>the helper has let go and moved away, and the bottom block has been seen again</td></tr>
+<tr><td>stacking</td><td>carry, lower</td><td>carries over the bottom block&rsquo;s centre, lowers</td><td>the block rests on it, or the descent stalls</td></tr>
+<tr><td>stacking</td><td>release</td><td>opens for 10 steps</td><td>success ends the episode</td></tr>
+<tr><td>helper</td><td>late</td><td>waits if the blocks are closer than 12 cm</td><td>the stacking arm has lifted clear</td></tr>
+<tr><td>helper</td><td>approach, descend, grasp</td><td>as above, on the bottom block</td><td>holding. A miss: it gives up its role and moves away</td></tr>
+<tr><td>helper</td><td>hold</td><td>keeps the bottom block gripped in place</td><td>the stacking arm has held its block for 1 step</td></tr>
+<tr><td>helper</td><td>release, rise, home</td><td>opens, rises 15 cm, steps 12 cm aside</td><td>out of the way</td></tr>
+</tbody></table></div></details>
+
+<h3 id="c-rv"><span class="tag">Controller 2 &middot; October 28</span>RotateValve: keep the fingers clear of the valve&rsquo;s body</h3>
+<p>The valves are free bodies that drop onto the table in the first step, and in 1 to 2% of seeds they spawn overlapping and push each other apart. So the robot first waits until the depth image stops changing, typically 8 to 13 steps. Then a point model of the whole valve is slid over the depth points until the two line up. Each candidate pose scores the depth points within 4 mm of the model, minus three times the model points that a camera can see straight through. Without that penalty a valve whose wheel is hidden behind an arm can slide along its own pipe and still score well.</p>
+<p>The fit puts the finger pads 15 mm above the wheel joint, which clears the collision hull by 5.5 mm. My own first version of the controller caught on the hull too, which is how I found out what the policies had been doing. Each hand turns its wheel 36 degrees where 27 are needed, and adds 20 more if the success check has not fired.</p>
+<p>On 400 fresh placements: 399, against 350 to 360 for the five learned variants.</p>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/dd_valve.mp4" poster="assets/blog/dd_valve.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 14</b>The fitted valve model, and where the pads go relative to the hull.</figcaption>
+  </figure>
+  <figure class="dark">
+    <video src="assets/videos/RotateValve.mp4" poster="assets/blog/x_RotateValve.jpg" controls playsinline preload="none"></video>
+    <figcaption><b>Explainer</b>RotateValve, 40 s.</figcaption>
+  </figure>
+</div>
+<details><summary>Phase table <span>RotateValve, each arm</span></summary>
+<div class="tw"><table>
+<thead><tr><th>Phase</th><th>What it does</th><th>Ends when</th></tr></thead>
+<tbody>
+<tr><td>reach</td><td>opens, moves above the wheel, pads 3.5 cm above grasp height</td><td>path done, fingers open, within 4 mm of the wheel axis</td></tr>
+<tr><td>descend</td><td>lowers the pads around the rim in 0.8 s</td><td>height within 1.5 mm, x-y within 4 mm</td></tr>
+<tr><td>close</td><td>closes for 10 steps</td><td>opening 0.45 to 0.92 (rim between the pads): turn. Otherwise retry, at most twice</td></tr>
+<tr><td>turn</td><td>rotates the hand 36&deg; about the wheel axis in 1.6 s</td><td>turn done</td></tr>
+<tr><td>hold</td><td>keeps the grasp</td><td>success, or after 1.2 s without it: 20&deg; more, up to 3 times</td></tr>
+</tbody></table></div></details>
+
+<h3 id="c-pb"><span class="tag">Controller 3 &middot; October 28</span>PackBox: do not grasp the flaps, push them</h3>
+<p>The box does not move, so one look is enough: the smallest rectangle around its walls gives its position to half a millimetre. Both grippers stay closed for the whole episode. The two fingertip pads side by side make a small pusher, and each arm folds its flap along a circle around the hinge. The aim point advances 2.5 degrees per step and pauses whenever the hand lags by more than 8 mm or tilts by more than 4 degrees.</p>
+<p>Pushing with both pads in contact meets the task&rsquo;s &ldquo;holding the flap&rdquo; check without a pinch, so the controller completes all five stages where the trained policy mostly skipped two. What it cannot fix: in some placements the scene starts with parts already in contact, and those contacts count against safety for any policy. That is most of why PackBox scores 0.954.</p>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/dd_box.mp4" poster="assets/blog/dd_box.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 15</b>Rectangle area against angle has one sharp minimum: the box&rsquo;s yaw.</figcaption>
+  </figure>
+  <figure class="dark">
+    <video src="assets/videos/PackBox.mp4" poster="assets/blog/x_PackBox.jpg" controls playsinline preload="none"></video>
+    <figcaption><b>Explainer</b>PackBox, 46 s.</figcaption>
+  </figure>
+</div>
+<details><summary>Phase table <span>PackBox, each arm</span></summary>
+<div class="tw"><table>
+<thead><tr><th>Phase</th><th>What it does</th><th>Ends when</th></tr></thead>
+<tbody>
+<tr><td>transit</td><td>free motion to 3 cm above the open flap&rsquo;s tip, fingers closed</td><td>within 2 cm</td></tr>
+<tr><td>descend</td><td>to the run-in point beside the tip. If the arms would be too close, the second arm waits here</td><td>within 8 mm (second arm: the first arm&rsquo;s aim is past 130&deg;)</td></tr>
+<tr><td>push</td><td>the aim advances 2.5&deg; per step along the flap&rsquo;s arc, pausing when the hand lags or tilts</td><td>the end of the path (180.8&deg;) is reached and held</td></tr>
+<tr><td>hold</td><td>presses the closed flap and holds still</td><td>the episode ends when both flaps are closed</td></tr>
+</tbody></table></div></details>
+
+<h3 id="c-ch"><span class="tag">Controller 4 &middot; October 28</span>CubeHandover: slow down so the arms match</h3>
+<p>The &ldquo;cube&rdquo; is a red rod, 4 by 20 by 4 cm. Its top face is the most populated 2 mm height bin of the red points. Taking the highest point fails, because a few stray pixels at the rod&rsquo;s silhouette float up to 4 cm above it. One arm grasps the rod near its own end, lifts it and turns it to a fixed handover pose; the other waits beyond the far end and slides in with open fingers while the first arm brings the rod the last 5 cm, so both arms are moving when they meet.</p>
+<p>It runs at half the speed of the StackTwoBlocks controller, on purpose. Coordination is scored by the difference between the two arms&rsquo; speeds, and the slower handover keeps that at 0.29 against 0.36 for the human reference, while still finishing faster than the median demonstration.</p>
+<p>One thing I took out. An early version delayed the release slightly, to line up with the moment the scorer samples for slips, which happens every 20 steps. That is tuning to the measuring instrument, not to the task, and I removed it before the acceptance test. The result without it: 400 of 400.</p>
+<figure class="wide dark">
+  <video src="assets/videos/CubeHandover.mp4" poster="assets/blog/x_CubeHandover.jpg" controls playsinline preload="none"></video>
+  <figcaption><b>Explainer</b>CubeHandover, 39 s.</figcaption>
+</figure>
+
+<h3 id="c-lt"><span class="tag">Controller 5 &middot; October 28</span>LiftTray: pull it toward you first</h3>
+<p>The tray weighs 34 kg, 17 per hand. Held at arm&rsquo;s length where it starts, that saturates both shoulders and both wrists: the motors are at their torque limit and the tray only tilts. About 20 cm closer to the robot, the shoulders can lift it. So the controller pulls the tray 20 cm toward the robot while raising it 12 cm, which is what the human demonstrations do without saying so. Both arms move as one: the arm with less distance to go is slowed so they arrive together and stay level.</p>
+<p>Finding the tray took two passes. Its floor is flat and featureless, so the floor alone cannot say where the tray is along its long axis, and my first fit was off by up to 5 cm. Matching a widened copy of the mesh first, so that the end walls count before the pose is close, fixed that.</p>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/dd_tray.mp4" poster="assets/blog/dd_tray.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 16</b>The tray mesh tried at every angle, and the hand&rsquo;s path: closer first, then up.</figcaption>
+  </figure>
+  <figure class="dark">
+    <video src="assets/videos/LiftTray.mp4" poster="assets/blog/x_LiftTray.jpg" controls playsinline preload="none"></video>
+    <figcaption><b>Explainer</b>LiftTray, 38 s.</figcaption>
+  </figure>
+</div>
+
+<h3 id="c-pk"><span class="tag">Controller 6 &middot; October 28</span>PickBook: push it over the edge, then pinch it</h3>
+<p>The book cannot be gripped across its 9.4 cm width, and the pads do not have the friction for a corner pinch. It can only be pinched across its thickness, which means one finger has to get under it. That is possible where the book overhangs the front edge of the counter. If it does not overhang enough, which was the case for 8 of the first 20 seeds I checked, one hand first pushes the book toward the robot until it does. The hand then moves out of the camera&rsquo;s view, the book is located again, and the pinch is planned on the new pose: hand tilted 40 degrees, lower pad under the overhanging edge, upper pad on top.</p>
+<p>The book&rsquo;s outline is a rectangle, which looks the same turned by 180 degrees. Its ribbon bookmark is a small strip sticking out of one end, and including that strip in the template is what tells the two ends apart.</p>
+<p>On 400 fresh placements: 399, against 347 for the trained policy.</p>
+<div class="wide pair">
+  <figure>
+    <video data-auto src="assets/blog/dd_book.mp4" poster="assets/blog/dd_book.jpg" muted loop playsinline controls preload="none"></video>
+    <figcaption><b>Fig. 17</b>Side view to scale: one pad under the overhang, one on top.</figcaption>
+  </figure>
+  <figure class="dark">
+    <video src="assets/videos/PickSingleBookFromTable.mp4" poster="assets/blog/x_PickSingleBookFromTable.jpg" controls playsinline preload="none"></video>
+    <figcaption><b>Explainer</b>PickBook, 50 s.</figcaption>
+  </figure>
+</div>
+<details><summary>Phase table <span>PickBook</span></summary>
+<div class="tw"><table>
+<thead><tr><th>Phase</th><th>What it does</th><th>Ends when</th></tr></thead>
+<tbody>
+<tr><td>p_reach, p_down</td><td>the pushing hand goes above the book&rsquo;s far side, then fingertips down behind it</td><td>within 3 mm of the push start</td></tr>
+<tr><td>p_push</td><td>pushes the book toward the robot</td><td>at the planned end point</td></tr>
+<tr><td>p_off, p_up, p_clear</td><td>backs off, rises, leaves the camera&rsquo;s view</td><td>the book is located again and the pinch planned</td></tr>
+<tr><td>g_reach</td><td>the pinching hand to its pre-pinch pose</td><td>at the pose, else a new attempt</td></tr>
+<tr><td>g_insert</td><td>slides in under the edge</td><td>within 3 mm of the pinch pose</td></tr>
+<tr><td>g_close</td><td>closes for 6 steps</td><td>closed on nothing: retry. Else lift</td></tr>
+<tr><td>g_lift, g_hold</td><td>lifts the book 20 cm and holds</td><td>success</td></tr>
+</tbody></table></div></details>
+
+<h3 id="c-ss"><span class="tag">Controller 7 &middot; October 29</span>ShelfBook: one finger, then the same pinch</h3>
+<p>Same book, same perception, one more step: the book has to end up on a shelf board with no hand on it. One arm does everything. If the spine does not already hang at least 15 mm over the counter edge, it pushes the book&rsquo;s far face toward the robot with a single finger of the open gripper, until the overhang is 21 mm. It pinches the book at the spine under its centre of mass, carries it nose-down over the lower board, lowers until the far edge touches and the descent stalls, and opens. The other arm is not idle for nothing: it waits at a set height, which keeps the height difference between the two hands, a coordination metric, at 0.14 against 0.18 for the human reference.</p>
+<p>It passed its test at 01:41 on October 29. The entry with all seven controllers scored 0.986 nineteen minutes later.</p>
+<figure class="wide dark">
+  <video src="assets/videos/StackSingleBookShelf.mp4" poster="assets/blog/x_StackSingleBookShelf.jpg" controls playsinline preload="none"></video>
+  <figcaption><b>Explainer</b>ShelfBook, 47 s.</figcaption>
+</figure>
+<h2 id="rule"><span class="n">09</span>A rule written before the test</h2>
+<p>A controller that I wrote, tuned and tested myself is exactly the kind of thing I would fool myself about. So on October 28, before the first of the six new controllers ran on the decision machine, I wrote down what it would have to show:</p>
+<ol>
+  <li><strong>Fresh placements.</strong> On 400 training placements used for nothing else: at least 8 more successes than the trained policy, and at least 0.01 more task score.</li>
+  <li><strong>Hold-out seeds.</strong> At least 0.02 more task score than the trained policy over all of its runs, and at most one success fewer.</li>
+  <li><strong>Validation seeds.</strong> At most 0.01 lower. The trained policies had been chosen on these seeds, so they have the home advantage here.</li>
+</ol>
+<figure class="wide">
+  <video data-auto src="assets/blog/evidence.mp4" poster="assets/blog/evidence.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 18</b>Failures on the 400 fresh placements per task, trained policy against controller. StackTwoBlocks came earlier and is not included.</figcaption>
+</figure>
+<div class="tw"><table>
+<caption><b>Table 8</b>The rule&rsquo;s results. Gains are in task score, controller minus trained policy.</caption>
+<thead><tr><th>Controller</th><th>Fresh placements, successes of 400</th><th class="r">Fresh</th><th class="r">Validation</th><th class="r">Hold-out</th><th>Rule</th></tr></thead>
+<tbody>
+<tr><td>RotateValve</td><td class="w">360 &rarr; <b class="c">399</b></td><td class="r">+0.118</td><td class="r">+0.082</td><td class="r">+0.104</td><td>pass</td></tr>
+<tr><td>PackBox</td><td class="w">391 &rarr; <b class="c">397</b></td><td class="r">+0.100</td><td class="r">+0.107</td><td class="r">+0.126</td><td><b>override</b></td></tr>
+<tr><td>CubeHandover</td><td class="w">382 &rarr; <b class="c">400</b></td><td class="r">+0.060</td><td class="r">+0.065</td><td class="r">+0.099</td><td>pass</td></tr>
+<tr><td>LiftTray</td><td class="w">382 &rarr; <b class="c">400</b></td><td class="r">+0.042</td><td class="r">+0.041</td><td class="r">+0.070</td><td>pass</td></tr>
+<tr><td>PickBook</td><td class="w">347 &rarr; <b class="c">399</b></td><td class="r">+0.143</td><td class="r">+0.101</td><td class="r">+0.146</td><td>pass</td></tr>
+<tr><td>ShelfBook</td><td class="w">361 &rarr; <b class="c">399</b></td><td class="r">+0.102</td><td class="r">+0.064</td><td class="r">+0.116</td><td>pass</td></tr>
+</tbody></table></div>
+<p>Five of six passed. The controllers are deterministic, so their eight runs per seed set were identical, and across all their distinct test placements they succeeded on 2,993 of 3,000.</p>
+<p>PackBox did not pass. It gained 6 successes where the rule asked for 8. The trained policy already solved 391 of 400, so 9 was the most anyone could gain, and the controller&rsquo;s task score was 0.10 to 0.13 higher on all three seed sets because it completes every stage. I adopted it, and recorded that I had overridden one condition of my own rule after seeing the result. I would rather say so than quietly rewrite the rule.</p>
+<p>The same kind of rule also stopped things. Earlier that day it had turned down the last trained candidates for RotateValve: two fine-tunes that led by 15 to 18 successes on a first set of fresh placements did not keep that lead on a second set.</p>
+<p>Two more checks before submitting. Four controllers keep development hooks through which a test harness can inject ground truth; none of them can be switched on from the submitted bundle. And before the final submission I asked the organizers about every use of simulator state in training: scripted experts that read object poses, mirrored episodes, success and progress signals used as filters and as RL rewards, and camera poses and field of view read once from the scene files. They confirmed that all four are within the rules, as long as the submitted policy never queries the simulator when it is evaluated. I did not ask about the object meshes and spawn ranges that the controllers also rely on. They come from the same published scene files, and both are stated in the <a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/report/report.pdf">report</a> and the <a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/docs/controllers.md">controller docs</a>.</p>
+
+<h2 id="liftpot"><span class="n">10</span>The one policy that stayed learned</h2>
+<p>I tried a controller for LiftPot too. The gap between the pot&rsquo;s wall and its handle bar is about 2 cm, and on 20 training seeds my controller scored 0.860 against 0.905 for the trained policy. So LiftPot kept its neural network, the product of four training stages:</p>
+<div class="tw"><table>
+<caption><b>Table 9</b>How the shipped LiftPot model was trained. Each stage starts from the one before.</caption>
+<thead><tr><th>Stage</th><th>What</th><th>Data</th></tr></thead>
+<tbody>
+<tr><td class="w">1</td><td>ACT, behaviour cloning, 30,000 steps</td><td>421 human demonstrations</td></tr>
+<tr><td class="w">2</td><td>GRPO, two runs</td><td>18,880 rollouts on training seeds</td></tr>
+<tr><td class="w">3</td><td>Supervised fine-tune, 3,000 steps</td><td>355 scripted-expert episodes</td></tr>
+<tr><td class="w">4</td><td>GRPO again, with the later options</td><td>9,600 rollouts on training seeds</td></tr>
+</tbody></table></div>
+<p>Over all my runs of these weights, it averaged 48.0 successes of 50 on validation and 46.1 on hold-out. On the official seeds it got 50 of 50. Keep those three numbers in mind for section 12.</p>
+
+<h2 id="results"><span class="n">11</span>Official results</h2>
+<div class="tw"><table>
+<caption><b>Table 10</b>The final entry on the 50 official seeds per task.</caption>
+<thead><tr><th>Task</th><th>Policy</th><th class="r">Successes</th><th class="r">Outcome</th><th class="r">Safety</th><th class="r">Efficiency</th><th class="r">Coord.</th><th class="r">Score</th></tr></thead>
+<tbody>
+<tr><td>CubeHandover</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td></tr>
+<tr><td>LiftPot</td><td class="l">ACT</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td></tr>
+<tr><td>LiftTray</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td></tr>
+<tr><td>PackBox</td><td class="c">controller</td><td class="r">49</td><td class="r">0.982</td><td class="r">0.905</td><td class="r">0.998</td><td class="r">1.000</td><td class="r">0.954</td></tr>
+<tr><td>PickBook</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">0.954</td><td class="r">1.000</td><td class="r">0.991</td></tr>
+<tr><td>RotateValve</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td></tr>
+<tr><td>ShelfBook</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td><td class="r">1.000</td></tr>
+<tr><td>StackTwoBlocks</td><td class="c">controller</td><td class="r">50</td><td class="r">1.000</td><td class="r">0.996</td><td class="r">0.781</td><td class="r">0.983</td><td class="r">0.953</td></tr>
+<tr class="sum"><td>All eight</td><td></td><td class="r">399 / 400</td><td class="r">0.998</td><td class="r">0.988</td><td class="r">0.967</td><td class="r">0.998</td><td class="r">0.9873</td></tr>
+</tbody></table></div>
+<p>Five tasks are at 1.000, which means every episode succeeded and was at least as safe, efficient and coordinated as the median human demonstration. The missing 0.013 comes from three tasks:</p>
+<div class="loss" role="img" aria-label="Score lost per task: StackTwoBlocks 0.047, almost all efficiency. PackBox 0.046, mostly safety and one failed episode. PickBook 0.009, all efficiency.">
+  <div class="t">StackTwoBlocks</div><div class="b"><i style="width:2.5%;background:#3a3a3a"></i><i style="width:93.8%;background:#666"></i><i style="width:3.7%;background:#b5b5b5"></i></div><div class="v">0.047</div>
+  <div class="t">PackBox</div><div class="b" style="width:98%"><i style="width:38.4%;background:var(--pen)"></i><i style="width:60.9%;background:#3a3a3a"></i><i style="width:.7%;background:#666"></i></div><div class="v">0.046</div>
+  <div class="t">PickBook</div><div class="b" style="width:19.8%"><i style="width:100%;background:#666"></i></div><div class="v">0.009</div>
+</div>
+<p class="key"><span><i style="background:var(--pen)"></i>failed episode</span><span><i style="background:#3a3a3a"></i>safety</span><span><i style="background:#666"></i>efficiency</span><span><i style="background:#b5b5b5"></i>coordination</span><span>Task score lost, 1 minus score. The suite loses one eighth of the sum.</span></p>
+<p>StackTwoBlocks pays for its helper arm in path length. PackBox pays for contacts that exist at the start of some episodes, and for the one failed episode of the 400, a timeout. PickBook takes about a second longer than the median human demonstration.</p>
+<p>The last hour deserves a note. That morning my standing entry was at 0.986 and another entry had just reached 0.987. I made two changes, both chosen on training seeds only: the StackTwoBlocks helper lets go sooner, and PickBook reaches, closes and lifts faster. They became three successive bundles. The first scored 0.9845, lower than what I had, because LiftPot dropped one episode in that run. The next scored 0.9866 and the last 0.98726. Each bundle got one run on the official seeds. I did not repeat any of them for a better draw. With a learned policy in the entry that discipline has a price, because its run-to-run noise was the only noise left: the controllers give the same result every time.</p>
+
+<h2 id="heldout"><span class="n">12</span>The re-run: 8,000 held-out episodes</h2>
+<p>When the leaderboard closed, the top three entries were at 0.987, 0.987 and 0.986. Mine was ahead by 0.00004. The organizers&rsquo; results page describes this as &ldquo;well inside the run-to-run uncertainty of a 50-seed evaluation&rdquo;, and did what the rules provide for: they re-ran all three entries, exactly as submitted, on a new and unpublished set of 1,000 seeds per task, the same seeds for every team.</p>
+<div class="tw"><table>
+<caption><b>Table 11</b>Final ranking, from the <a href="https://robo-eval.github.io/challenge.html#results">official results</a>.</caption>
+<thead><tr><th>Rank</th><th>Team</th><th>Method</th><th class="r">Held-out score<br>1,000 seeds per task</th><th class="r">Held-out<br>success</th><th class="r">Leaderboard<br>50 seeds per task</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Ilia Larchenko</td><td>VLA with off-policy RL and inference tuning</td><td class="r"><b>0.988</b></td><td class="r">99.3%</td><td class="r">0.987</td></tr>
+<tr><td>2</td><td>Metric AI Lab</td><td>RDB-ChunkFlow</td><td class="r"><b>0.982</b></td><td class="r">99.1%</td><td class="r">0.986</td></tr>
+<tr><td>3</td><td>LocalModels (me)</td><td>ACT-bimanual: seven controllers, one ACT policy</td><td class="r"><b>0.978</b></td><td class="r">98.9%</td><td class="r">0.987</td></tr>
+</tbody></table></div>
+<p>The organizers report that every pairwise difference is significant: the 95% interval of each gap excludes zero. They also told me that most of my gap came from two tasks, LiftPot and StackTwoBlocks, and that their re-run of my entry on the official seeds reproduced 0.98726 exactly.</p>
+<p>I was not surprised, because I had measured it myself. The day after the deadline I ran the unchanged entry on 200 new seeds per task:</p>
+<div class="tw"><table>
+<caption><b>Table 12</b>My own estimate on fresh seeds, November 3. 200 episodes per task.</caption>
+<thead><tr><th>Task</th><th>Policy</th><th class="r">Fresh seeds, of 200</th><th class="r">Official seeds, of 50</th></tr></thead>
+<tbody>
+<tr><td>LiftPot</td><td class="l">ACT</td><td class="r"><b>187</b></td><td class="r">50</td></tr>
+<tr><td>ShelfBook</td><td class="c">controller</td><td class="r">197</td><td class="r">50</td></tr>
+<tr><td>StackTwoBlocks</td><td class="c">controller</td><td class="r">198</td><td class="r">50</td></tr>
+<tr><td>PackBox</td><td class="c">controller</td><td class="r">199</td><td class="r">49</td></tr>
+<tr><td>PickBook</td><td class="c">controller</td><td class="r">199</td><td class="r">50</td></tr>
+<tr><td>CubeHandover, LiftTray, RotateValve</td><td class="c">controllers</td><td class="r">600 of 600</td><td class="r">150 of 150</td></tr>
+<tr class="sum"><td>Suite score</td><td></td><td class="r">0.976</td><td class="r">0.987</td></tr>
+</tbody></table></div>
+<p><span class="pen margin">one day too late</span>The seven controllers solved 1,393 of 1,400 new episodes. The trained policy solved 187 of 200, and every one of its failures was a timeout. I ran LiftPot a second time with the network on the CPU, as in the official evaluation: 184 of 200, suite 0.974. Eleven seeds failed in both runs, so these are particular pot placements the policy cannot handle, not bad luck. The 50 official seeds happened to contain none of them. At a true success rate near 93%, 50 out of 50 is a draw that comes up about once in 40.</p>
+<p>The warning was there before the deadline. The same weights averaged 46.1 of 50 on my hold-out seeds, and my own report lists the LiftPot choice as resting on too few runs. Fifty of 50 on the official seeds was a good draw, not a measurement.</p>
+<figure class="wide">
+  <video data-auto src="assets/blog/limits.mp4" poster="assets/blog/limits.jpg" muted loop playsinline controls preload="none"></video>
+  <figcaption><b>Fig. 19</b>A slide from my talk for the workshop on November 12, recorded before the final ranking was known.</figcaption>
+</figure>
+<p>So the ranking measures something real. Ilia&rsquo;s entry is <a href="https://arxiv.org/abs/2611.11464">one policy for all eight tasks</a>, built on &pi;<sub>0.5</sub> and trained with off-policy reinforcement learning, and it lost nothing on new seeds. Metric AI Lab&rsquo;s entry held up better than mine too. In my own fresh-seed runs most of the drop came from LiftPot, the one part of my entry that was a neural network, and most of the rest from StackTwoBlocks. The organizers named the same two tasks. Congratulations to both. Third is where this entry belongs.</p>
+<h2 id="lessons"><span class="n">13</span>What I would change, and what I would keep</h2>
+<p><strong>Replay failures in the first week, not the second.</strong> The evaluator logs the actions of every episode, so exact replay was there all along. I did not use it properly until October 23. Once I did, the diagnoses in section 07 came quickly. A book that does not fit the gripper is visible in any failed episode, to anyone who looks.</p>
+<p><strong>Estimate on fresh seeds before the deadline, not the day after.</strong> Two hundred new seeds per task is four ordinary evaluation runs. Run two days earlier, they would have told me LiftPot was near 93%, not 100%, and that it was now the weakest part of the entry. Whether I could have fixed it in two days is another matter, but I would have known where to spend them.</p>
+<p><strong>Write the rule before the test.</strong> This I would keep exactly. A threshold written down in advance is the only thing that stopped me from adopting whatever looked best that afternoon, and the one time I overrode it, I had to say so.</p>
+<p><strong>Fifty episodes cannot rank good systems.</strong> At 99% success, a 400-episode leaderboard is deciding on three or four episodes. The organizers understood this better than I did and built the re-run into the rules. More benchmarks should.</p>
+<p><strong>Be clear about what controllers are.</strong> Mine are tied to this benchmark. They use the released object meshes, the tasks&rsquo; spawn ranges and fixed camera constants. They assume this scene&rsquo;s physics, down to a tray lifted at the torque limit. They fail where they cannot see or reach. They are not a method that transfers to a new task, and certainly not to a real robot without a lot of work. A single learned policy that solves all eight tasks and holds up on new seeds is the more important result, and it won.</p>
+<p>What I take from my own entry is narrower and, I think, still useful. Trying to write the controller is the fastest way to find out what a task actually requires. Several of them taught me something about the task that no training curve had shown: the hull under the valve, the tray at the torque limit, the stages the box policy was skipping. If I had known those in week one, I would have trained differently, and maybe I would not have needed the controllers at all.</p>
+<span class="pen">Diagnose before you train more.</span>
+
+<h2 id="links"><span class="n">14</span>Links, citation, thanks</h2>
+<ul>
+  <li><strong>Code:</strong> <a href="https://github.com/Sa74ll/RoboevalChallenge">github.com/Sa74ll/RoboevalChallenge</a>, the submitted bundle, the LiftPot training code, and the scripts that made the explainer videos</li>
+  <li><strong>Weights and official run logs:</strong> <a href="https://huggingface.co/Sa74ll/LocalModels-ACT-bimanual">huggingface.co/Sa74ll/LocalModels-ACT-bimanual</a></li>
+  <li><strong>RL rollouts:</strong> <a href="https://huggingface.co/datasets/Sa74ll/LocalModels-ACT-bimanual-rollouts">huggingface.co/datasets/Sa74ll/LocalModels-ACT-bimanual-rollouts</a></li>
+  <li><strong>Technical report:</strong> <a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/report/report.pdf">Diagnose, then Decide</a></li>
+  <li><strong>How each controller works, phase by phase:</strong> <a href="https://github.com/Sa74ll/RoboevalChallenge/blob/main/docs/controllers.md">docs/controllers.md</a></li>
+  <li><strong>The challenge and final results:</strong> <a href="https://robo-eval.github.io/challenge.html">robo-eval.github.io/challenge.html</a></li>
+  <li><strong>The winning solution:</strong> Ilia Larchenko&rsquo;s <a href="https://ilialarchenko.com/projects/roboeval2026/">post</a> and <a href="https://arxiv.org/abs/2611.11464">report</a></li>
+</ul>
+<pre id="bib">@misc{alsharideh2026diagnose,
+  title        = {Diagnose, then Decide: From Simulator Fine-Tuning to Hybrid {RGB-D}
+                  Controllers for Bimanual {RoboEval}},
+  author       = {Alsharideh, Saleh},
+  year         = {2026},
+  note         = {Team LocalModels (ACT-bimanual), CoRL 2026 RoboEval Diagnostic
+                  Bimanual Challenge},
+  howpublished = {\url{https://github.com/Sa74ll/RoboevalChallenge}}
+}</pre>
+<p><button class="copy" type="button" data-copy="bib">Copy BibTeX</button></p>
+<p>Thank you to the RoboEval team at the University of Washington and the Allen Institute for AI. They answered my rule questions quickly and precisely, and when three entries finished inside the noise they did the expensive, correct thing: 24,000 more episodes to separate them.</p>
+
+<h3>References</h3>
+<ol class="refs">
+  <li>Wang et al. <a href="https://arxiv.org/abs/2507.00435">RoboEval: Where Robotic Manipulation Meets Structured and Scalable Evaluation</a>.</li>
+  <li>Zhao et al. <a href="https://arxiv.org/abs/2304.13705">Learning Fine-Grained Bimanual Manipulation with Low-Cost Hardware</a> (ACT).</li>
+  <li>Cadene et al. <a href="https://github.com/huggingface/lerobot">LeRobot: State-of-the-art Machine Learning for Real-World Robotics in PyTorch</a>.</li>
+  <li>Shao et al. <a href="https://arxiv.org/abs/2402.03300">DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</a> (GRPO).</li>
+  <li>Schulman et al. <a href="https://arxiv.org/abs/1707.06347">Proximal Policy Optimization Algorithms</a>.</li>
+  <li>Liu et al. <a href="https://arxiv.org/abs/2503.20783">Understanding R1-Zero-Like Training: A Critical Perspective</a> (Dr. GRPO).</li>
+  <li>Yu et al. <a href="https://arxiv.org/abs/2503.14476">DAPO: An Open-Source LLM Reinforcement Learning System at Scale</a>.</li>
+  <li>Ren et al. <a href="https://arxiv.org/abs/2409.00588">Diffusion Policy Policy Optimization</a>.</li>
+  <li>Li et al. <a href="https://arxiv.org/abs/2509.09674">SimpleVLA-RL: Scaling VLA Training via Reinforcement Learning</a>.</li>
+  <li>Tan et al. <a href="https://arxiv.org/abs/2505.17016">Interactive Post-Training for Vision-Language-Action Models</a>.</li>
+  <li>Oh et al. <a href="https://arxiv.org/abs/1806.05635">Self-Imitation Learning</a>.</li>
+  <li>Mandlekar et al. <a href="https://arxiv.org/abs/2310.17596">MimicGen: A Data Generation System for Scalable Robot Learning using Human Demonstrations</a>.</li>
+  <li>Smith and Winkler. <a href="https://doi.org/10.1287/mnsc.1050.0451">The Optimizer&rsquo;s Curse: Skepticism and Postdecision Surprise in Decision Analysis</a>.</li>
+  <li>Henderson et al. <a href="https://arxiv.org/abs/1709.06560">Deep Reinforcement Learning that Matters</a>.</li>
+  <li>Agarwal et al. <a href="https://arxiv.org/abs/2108.13264">Deep Reinforcement Learning at the Edge of the Statistical Precipice</a>.</li>
+  <li>Shafiullah et al. <a href="https://arxiv.org/abs/2206.11251">Behavior Transformers: Cloning k modes with one stone</a>.</li>
+  <li>Chi et al. <a href="https://arxiv.org/abs/2303.04137">Diffusion Policy: Visuomotor Policy Learning via Action Diffusion</a>.</li>
+  <li>Larchenko. <a href="https://arxiv.org/abs/2611.11464">Off-Policy RL with Online Inference Tuning: 1st Place Solution to the CoRL 2026 RoboEval Challenge</a>.</li>
+</ol>
+
+<footer>
+  <p>Saleh Alsharideh &middot; Team LocalModels &middot; CoRL 2026 RoboEval Diagnostic Bimanual Challenge. Code: Apache-2.0. Figures and clips are from my workshop talk and the technical report.</p>
+</footer>
+</div>
+
+<div class="lb" id="lb" role="dialog" aria-label="Enlarged figure"><img alt=""></div>
+<script>
+(function(){
+  // short clips play while they are on screen
+  var vids=[].slice.call(document.querySelectorAll('video[data-auto]'));
+  var still=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if('IntersectionObserver' in window&&!still){
+    var io=new IntersectionObserver(function(es){es.forEach(function(e){
+      var v=e.target;
+      if(e.isIntersecting&&e.intersectionRatio>=.5){var p=v.play();if(p&&p.catch)p.catch(function(){});}
+      else if(!v.paused){v.pause();}
+    });},{threshold:[0,.5]});
+    vids.forEach(function(v){io.observe(v);});
+  }
+  // table of contents: mark the section in view
+  var links=[].slice.call(document.querySelectorAll('nav.toc a'));
+  var secs=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+  function mark(){
+    var y=window.scrollY+140,cur=0;
+    secs.forEach(function(s,i){if(s&&s.offsetTop<=y)cur=i;});
+    links.forEach(function(a,i){a.classList.toggle('on',i===cur);});
+  }
+  window.addEventListener('scroll',mark,{passive:true});mark();
+  // click a figure to enlarge it
+  var lb=document.getElementById('lb'),im=lb.querySelector('img');
+  [].forEach.call(document.querySelectorAll('img.zoom'),function(g){
+    g.addEventListener('click',function(){im.src=g.src;im.alt=g.alt;lb.classList.add('on');});
+  });
+  lb.addEventListener('click',function(){lb.classList.remove('on');});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')lb.classList.remove('on');});
+  // copy the citation
+  [].forEach.call(document.querySelectorAll('button.copy'),function(b){
+    b.addEventListener('click',function(){
+      var t=document.getElementById(b.getAttribute('data-copy')).textContent,done=function(){var o=b.textContent;b.textContent='Copied';setTimeout(function(){b.textContent=o;},1400);};
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(done,function(){});}
+    });
+  });
+})();
+</script>
+</body>
+</html>
